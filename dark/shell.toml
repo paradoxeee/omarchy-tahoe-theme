@@ -1,14 +1,14 @@
-# Tahoe Night : les surfaces du shell (barre, lanceur, menus, notifications).
-# Chaque panneau est du verre : un fond translucide que Hyprland floute et
-# teinte derrière lui (look.lua). Les opacités sont réglées pour que le texte
-# reste à 7:1 au moins même par-dessus une fenêtre toute blanche.
+# Tahoe Night: the shell surfaces (bar, launcher, menus, notifications).
+# Every panel is glass: a translucent background that Hyprland blurs and
+# tints behind it (look.lua). Opacities are tuned so text keeps at least
+# 7:1 contrast, even over an all-white window.
 
 [bar]
-# La barre est une capsule de verre flottante : le widget <toi>.capsule la
-# dessine, et le fond de la barre lui-même est invisible (opacité 0). C'est
-# cette opacité qui commande : avec 0, le thème met la capsule en service ;
-# avec une autre valeur il la retire et la barre redevient une bande pleine
-# largeur (classique : background-alpha 1.0, size-horizontal 28,
+# The bar is a floating glass capsule: the <you>.capsule widget draws
+# it, and the bar's own background is invisible (opacity 0). That
+# opacity is the switch: at 0, the theme turns the capsule on; at any
+# other value it removes it and the bar goes back to a full-width strip
+# (classic: background-alpha 1.0, size-horizontal 28,
 # size-vertical 30).
 background       = "#070b14"
 background-alpha = 0.0
@@ -73,8 +73,8 @@ border           = "#cfe0ff"
 border-alpha     = 0.16
 
 [notifications]
-# Un peu plus dense que les menus : une notification arrive par-dessus
-# n'importe quoi, sans voile derrière elle, et son texte est en partie atténué.
+# A little denser than menus: a notification lands on top of anything,
+# with no veil behind it, and part of its text is dimmed.
 background       = "#0a1222"
 background-alpha = 0.7
 text             = "#eaf1ff"
@@ -124,8 +124,8 @@ scrim-alpha      = 0.4
 accent           = "#3d9bff"
 
 [lock]
-# L'écran verrouillé est toujours du verre sombre sur le fond d'écran flouté,
-# de jour comme de nuit : l'heure et la date y sont en blanc.
+# The lock screen is always dark glass over the blurred wallpaper, day
+# and night alike: the time and date are shown in white.
 background       = "#0b1426"
 background-alpha = 0.55
 text             = "#ffffff"

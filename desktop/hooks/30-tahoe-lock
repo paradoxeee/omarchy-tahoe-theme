@@ -1,6 +1,6 @@
 #!/bin/bash
-# Écran de verrouillage Tahoe : c'est un clone du module d'Omarchy, qui ne suit
-# pas ses mises à jour. Ce crochet le refait quand le module d'origine a changé
-# (après `omarchy update`, et au démarrage pour les mises à jour faites autrement).
+# Tahoe lock screen: it is a clone of Omarchy's module, which does not follow
+# its updates. This hook rebuilds it when the original module has changed
+# (after `omarchy update`, and at boot for updates made some other way).
 [[ -x $HOME/.local/bin/tahoe-lock ]] && "$HOME/.local/bin/tahoe-lock" check
 exit 0

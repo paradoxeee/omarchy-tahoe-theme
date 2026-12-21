@@ -21,6 +21,10 @@ say() { printf '\033[1;34m::\033[0m %s\n' "$*"; }
 command -v omarchy >/dev/null || { echo "Omarchy was not found: this theme is for Omarchy." >&2; exit 1; }
 
 say "Themes"
+# Start from clean folders. A lite version installed with `omarchy theme
+# install` leaves a .git folder behind, and Omarchy would then ignore the
+# Lua and terminal files of the full theme.
+rm -rf "$omarchy/themes/tahoe-day" "$omarchy/themes/tahoe-night"
 mkdir -p "$omarchy/themes/tahoe-day" "$omarchy/themes/tahoe-night"
 cp -r "$root/light/." "$omarchy/themes/tahoe-day/"
 cp -r "$root/dark/." "$omarchy/themes/tahoe-night/"

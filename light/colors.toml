@@ -1,12 +1,12 @@
-# Tahoe Day : bleu et blanc, pour la journée.
-# Un blanc cassé légèrement bleuté plutôt qu'un blanc pur, pour ne pas
-# éblouir ; du texte bleu nuit ; un bleu franc pour l'accent. Le verre est
-# clair et lumineux, les couleurs du terminal assez sombres pour rester
-# lisibles sur fond clair.
-# La matière et le mouvement sont dans look.lua, le verre des applications
-# dans hyprland.lua, celui du terminal dans kitty.conf et foot.ini, les
-# surfaces du shell dans shell.toml. Les deux variantes Day et Night sont
-# échangées selon l'heure par ~/.local/bin/tahoe-daynight.
+# Tahoe Day: blue and white, for daytime.
+# A slightly bluish off-white rather than pure white, so it doesn't
+# dazzle; midnight-blue text; a strong blue for the accent. The glass is
+# light and bright, and the terminal colours are dark enough to stay
+# readable on a light background.
+# Material and motion live in look.lua, app glass in hyprland.lua,
+# terminal glass in kitty.conf and foot.ini, and the shell surfaces in
+# shell.toml. The Day and Night variants are swapped by time of day by
+# ~/.local/bin/tahoe-daynight.
 
 mode = "light"
 
@@ -43,6 +43,6 @@ bright_cyan    = "#006880"
 bright_blue    = "#0a5ccc"
 bright_magenta = "#823bbd"
 
-# Arête de verre : plus claire en haut à gauche, là où tombe la lumière.
+# Glass edge: brighter at the top left, where the light falls.
 hyprland_active_border   = "rgba(ffffffe6) rgba(ffffff73) 135deg"
 hyprland_inactive_border = "rgba(ffffff80)"

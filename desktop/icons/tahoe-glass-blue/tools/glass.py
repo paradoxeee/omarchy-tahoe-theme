@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Jeu d'icônes « verre liquide » : la version claire, façon iOS 26, du jeu Tahoe.
+"""Liquid glass icon set: an iOS 26-style glass version of a full-colour set.
 
-    python3 glass.py [--tint '#rrggbb'] <jeu en couleurs> <dossier de sortie> <dossier de travail> [nom ...]
+    python3 glass.py [--tint '#rrggbb'] <colour set> <output folder> <work folder> [name ...]
 
-Chaque icône en couleurs devient une tuile de verre translucide portant le motif
-de l'application en blanc dépoli. Le motif est retrouvé tout seul : la couleur
-de la plaque est estimée sur son pourtour, et tout ce qui s'en écarte est le
-motif. Une icône dont le dessin couvre toute la plaque (Finder, Safari…) est
-rendue en relief d'après sa luminosité ; une icône sans plaque garde sa
-silhouette, posée sur la tuile.
+Each colour icon becomes a translucent glass tile carrying the app's mark in
+frosted white. The mark is found automatically: the plate colour is estimated
+around its rim, and anything that differs from it is the mark. An icon whose
+artwork covers the whole plate (Finder, Safari...) is rendered in relief from
+its brightness; an icon without a plate keeps its silhouette, placed on the
+tile.
 
-Avec --tint, le verre n'est plus clair mais teinté dans la masse (le mode
-« teinté » d'iOS 26) : le motif blanc reste lisible sur un panneau clair comme
-sur un panneau sombre.
+With --tint, the glass is no longer clear but tinted throughout (the "tinted"
+mode of iOS 26): the white mark stays readable on light and dark panels alike.
 
-Il faut rsvg-convert, magick et numpy. Sans nom donné, tout le jeu est refait.
+Needs rsvg-convert, magick and numpy. With no names given, the whole set is
+rebuilt.
 """
 
 import base64
@@ -24,15 +24,15 @@ import sys
 
 import numpy as np
 
-WORK = 1024          # taille de calcul
-OUT = 512            # taille écrite
-LO, HI = 0.0625, 0.9375   # la plaque dans le canevas (celle de MacTahoe)
-POWER = 5.0          # exposant du « squircle »
+WORK = 1024          # working size
+OUT = 512            # output size
+LO, HI = 0.0625, 0.9375   # the plate within the canvas (MacTahoe's)
+POWER = 5.0          # "squircle" exponent
 
-# Icônes à traiter autrement que ce que la détection choisit : "relief" ou "motif".
+# Icons to handle differently from what detection picks: "relief" or "motif".
 FORCE = {}
 
-# Couleur du verre teinté (r, v, b entre 0 et 1), ou None pour du verre clair.
+# Tinted glass colour (r, g, b between 0 and 1), or None for clear glass.
 TINT = None
 
 
@@ -59,7 +59,7 @@ def box(a, r, axis):
 
 
 def blur(a, r):
-    """Flou quasi gaussien : trois passes de moyenne glissante."""
+    """Near-Gaussian blur: three passes of a moving average."""
     r = max(1, int(round(r)))
     for _ in range(3):
         a = box(box(a, r, 0), r, 1)
@@ -81,7 +81,7 @@ def smooth(e0, e1, x):
 
 
 def geometry():
-    """La tuile : sa forme, la distance à son bord, la direction de ce bord."""
+    """The tile: its shape, the distance to its edge, the direction of that edge."""
     v, u = np.mgrid[0:WORK, 0:WORK].astype(np.float32)
     c = (LO + HI) / 2 * WORK
     half = (HI - LO) / 2 * WORK
@@ -90,13 +90,13 @@ def geometry():
     f = (np.abs(x) ** POWER + np.abs(y) ** POWER) ** (1 / POWER)
     gy, gx = np.gradient(f)
     norm = np.sqrt(gx * gx + gy * gy) + 1e-6
-    dist = (f - 1.0) / norm            # en pixels, négatif à l'intérieur
+    dist = (f - 1.0) / norm            # in pixels, negative inside
     return {"x": x, "y": y, "f": f, "dist": dist, "nx": gx / norm, "ny": gy / norm,
             "mask": np.clip(0.5 - dist, 0.0, 1.0)}
 
 
 def plate_fit(rgb, ring):
-    """Couleur de la plaque : un dégradé linéaire ajusté sur son pourtour, sans les intrus."""
+    """Plate colour: a linear gradient fitted around its rim, ignoring outliers."""
     v, u = np.nonzero(ring)
     if len(v) < 500:
         return None
@@ -132,13 +132,13 @@ def stretch(x, where, lo=4, hi=96):
 
 
 def glyph_of(img, geo, name):
-    """Le motif de l'icône : opacité du blanc, de 0 à 1. Renvoie aussi le mode choisi."""
+    """The icon's mark: white opacity, from 0 to 1. Also returns the chosen mode."""
     rgb, alpha = img[..., :3], img[..., 3]
     solid = alpha > 0.9
     inside = geo["f"] < 0.985
     rows, cols = np.nonzero(solid)
     if rows.size == 0:
-        return np.zeros_like(alpha), "vide"
+        return np.zeros_like(alpha), "empty"
 
     span = max(rows.max() - rows.min(), cols.max() - cols.min()) / WORK
     fill = solid[geo["f"] < 0.93].mean()
@@ -146,12 +146,12 @@ def glyph_of(img, geo, name):
     mode = FORCE.get(name)
 
     if not on_plate and mode is None:
-        # Pas de plaque : la silhouette, réduite, avec un peu de son modelé.
+        # No plate: the silhouette, shrunk, with a little of its shading.
         lum = stretch(luminance(rgb), solid)
         shape = alpha * (0.74 + 0.26 * lum)
         return resize_center(shape, 0.70 * (HI - LO) / max(span, 0.2)), "silhouette"
 
-    edge = smooth(0.985, 0.90, geo["f"])        # le bord de la plaque n'est pas du motif
+    edge = smooth(0.985, 0.90, geo["f"])        # the plate's edge is not part of the mark
     if mode != "relief":
         ring = solid & (geo["f"] > 0.80) & (geo["f"] < 0.95)
         fit = plate_fit(rgb, ring)
@@ -165,7 +165,7 @@ def glyph_of(img, geo, name):
                 body = stretch(diff, g > 0.5, 10, 90)
                 return g * (0.82 + 0.18 * body) * edge * alpha, "motif"
 
-    # Dessin plein cadre : relief d'après la luminosité, les clairs en dépoli.
+    # Full-bleed artwork: relief from brightness, highlights frosted.
     lum = luminance(rgb)
     local = lum - blur(lum, WORK * 0.05)
     tone = stretch(lum, inside & solid)
@@ -175,7 +175,7 @@ def glyph_of(img, geo, name):
 
 
 def resize_center(a, factor):
-    """Réduit une couche autour du centre (échantillonnage bilinéaire)."""
+    """Shrinks a layer around the centre (bilinear sampling)."""
     v, u = np.mgrid[0:WORK, 0:WORK].astype(np.float32)
     c = WORK / 2
     su = (u - c) / factor + c
@@ -192,7 +192,7 @@ def resize_center(a, factor):
 
 class Canvas:
     def __init__(self):
-        self.rgb = np.zeros((WORK, WORK, 3), dtype=np.float32)   # prémultiplié
+        self.rgb = np.zeros((WORK, WORK, 3), dtype=np.float32)   # premultiplied
         self.a = np.zeros((WORK, WORK), dtype=np.float32)
 
     def over(self, color, alpha):
@@ -212,24 +212,24 @@ class Canvas:
 
 
 def tile(geo, glyph):
-    """Assemble la tuile de verre et son motif."""
+    """Builds the glass tile and its mark."""
     mask, dist = geo["mask"], geo["dist"]
     white, black = (1.0, 1.0, 1.0), (0.0, 0.0, 0.0)
-    inner = np.clip(-dist, 0.0, None)            # profondeur depuis le bord, en pixels
+    inner = np.clip(-dist, 0.0, None)            # depth from the edge, in pixels
     c = Canvas()
 
-    # Ombre portée, seulement hors de la tuile : le verre reste clair.
+    # Drop shadow, only outside the tile: the glass stays clear.
     shadow = shift(blur(mask, 13), 9) * 0.30 * (1 - mask)
     c.over(black, shadow)
 
-    vertical = 0.5 + 0.5 * geo["y"]             # 0 en haut, 1 en bas
+    vertical = 0.5 + 0.5 * geo["y"]             # 0 at the top, 1 at the bottom
     veil = 1.0
     if TINT is not None:
-        # Verre teinté : la couleur dans la masse, un peu translucide, plus
-        # profonde vers le bas. Le voile blanc qui suit est alors plus léger.
-        # La lumière vient d'en haut à gauche : plus claire là, plus profonde
-        # à l'opposé, le long de la diagonale.
-        diag = np.clip(0.5 + 0.25 * (geo["x"] + geo["y"]), 0.0, 1.0)     # 0 en haut à gauche, 1 en bas à droite
+        # Tinted glass: colour throughout, slightly translucent, deeper towards
+        # the bottom. The white veil that follows is then lighter.
+        # Light comes from the top left: brighter there, deeper on the
+        # opposite side, along the diagonal.
+        diag = np.clip(0.5 + 0.25 * (geo["x"] + geo["y"]), 0.0, 1.0)     # 0 at top left, 1 at bottom right
         deep = tuple(c * 0.55 for c in TINT)
         light = tuple(c + (1.0 - c) * 0.45 for c in TINT)
         c.over(TINT, 0.90 * mask)
@@ -237,23 +237,23 @@ def tile(geo, glyph):
         c.over(deep, 0.60 * diag ** 1.5 * mask)
         veil = 0.45
 
-    # Corps : un voile blanc, plus dense en haut, et qui s'épaissit vers le bord.
+    # Body: a white veil, denser at the top, thickening towards the edge.
     body = (0.235 - 0.085 * vertical) * veil
     thickness = 0.13 * np.exp(-(inner / 26.0) ** 2)
     sheen = 0.07 * np.exp(-(((geo["x"] + 0.55) ** 2 + (geo["y"] + 0.62) ** 2) / 0.30))
     c.over(white, (body + thickness + sheen) * mask)
 
-    # Ombre intérieure en bas à droite : l'épaisseur du verre.
-    lit = -(geo["nx"] + geo["ny"]) / np.sqrt(2.0)     # 1 face à la lumière (haut-gauche)
+    # Inner shadow at the bottom right: the thickness of the glass.
+    lit = -(geo["nx"] + geo["ny"]) / np.sqrt(2.0)     # 1 facing the light (top left)
     shade = np.clip(-lit, 0.0, 1.0) * 0.10 * np.exp(-(inner / 16.0) ** 2)
     c.over(black, shade * mask)
 
-    # Liseré : reflet vif du côté de la lumière et à l'opposé, discret ailleurs.
+    # Rim: bright highlight on the lit side and opposite, subtle elsewhere.
     band = np.exp(-(inner / 5.5) ** 2) * mask
     spec = 0.34 + 0.64 * np.abs(lit) ** 1.6
     c.over(white, band * spec)
 
-    # Motif : ombre douce dessous, puis le blanc dépoli.
+    # Mark: soft shadow beneath, then the frosted white.
     drop = shift(blur(glyph, 7), 6) * 0.26 * mask * (1 - glyph)
     c.over(black, drop)
     c.over(white, glyph * (0.97 - 0.07 * vertical) * mask)

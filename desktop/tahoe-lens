@@ -1,10 +1,10 @@
 #!/bin/bash
-# Tahoe : allume ou éteint l'effet lentille du verre (l'arête bombée qui dévie
-# et irise l'arrière-plan). Éteint, il reste un verre dépoli simple, de même
-# lisibilité, qui ne coûte presque rien à la carte graphique : utile sur
-# batterie, ou si une animation saccade.
+# Tahoe: turns the glass lens effect on or off (the curved edge that bends
+# and iridesces the background). Off, a plain frosted glass remains, just as
+# readable, that costs the graphics card almost nothing: handy on battery,
+# or if an animation stutters.
 #
-#   tahoe-lens          dit s'il est allumé
+#   tahoe-lens          says whether it is on
 #   tahoe-lens on
 #   tahoe-lens off
 
@@ -23,5 +23,5 @@ case ${1:-} in
     ;;
 esac
 
-# look.lua relit ce réglage à chaque rechargement.
+# look.lua rereads this setting on every reload.
 hyprctl reload >/dev/null 2>&1

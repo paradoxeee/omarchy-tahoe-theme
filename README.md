@@ -149,6 +149,16 @@ $ tahoe-lens off          # plain frosted glass instead of the lens, nearly free
 $ tahoe-lens on
 ```
 
+### Lite versions
+
+Just want the colours? [Tahoe Day](https://github.com/paradoxeee/omarchy-tahoe-day-theme)
+and [Tahoe Night](https://github.com/paradoxeee/omarchy-tahoe-night-theme) also
+come as lite themes for `omarchy theme install`, with the palette, shell colours
+and wallpapers. Omarchy doesn't let a theme installed from git ship Lua or
+terminal configs, so the glass, icons, capsule bar, lock screen and day/night
+switch need the full install above. Running `./install.sh` later upgrades a lite
+install in place.
+
 ## Day and night, automatically
 
 A systemd timer runs `tahoe-daynight` every five minutes. It only acts once per
@@ -174,8 +184,8 @@ $ tahoe-daynight night      # switch to Night now
 For a more precise location, create `~/.config/tahoe-daynight.conf`:
 
 ```ini
-latitude = 13.7563
-longitude = 100.5018
+latitude = 48.8566
+longitude = 2.3522
 ```
 
 To turn it off: `systemctl --user disable --now tahoe-daynight.timer`.

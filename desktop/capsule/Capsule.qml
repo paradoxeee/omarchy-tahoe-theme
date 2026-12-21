@@ -3,29 +3,28 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// La barre en capsule de verre flottante (thème Tahoe).
+// The bar as a floating glass capsule (Tahoe themes).
 //
-// Ce widget se place en tout premier dans la section gauche. Il fait deux
-// choses : il dessine une capsule arrondie sur la surface même de la barre,
-// sous tous les autres widgets, et il occupe la largeur qu'il faut pour que le
-// premier widget ne morde pas sur le bout arrondi. À l'autre bout, un
-// omarchy.spacer de la même largeur fait le pendant.
+// This widget goes first in the left section. It does two things: it draws a
+// rounded capsule on the bar surface itself, beneath all other widgets, and
+// it takes up just enough width that the first widget doesn't overlap the
+// rounded end. At the other end, an omarchy.spacer of the same width balances
+// it.
 //
-// Il va avec deux réglages du thème (shell.toml, section [bar]) : un fond de
-// barre d'opacité 0, pour qu'il ne reste que la capsule, et une barre plus
-// haute, pour laisser de l'air autour. Hyprland floute ce qui est derrière la
-// capsule : le fond de la barre doit donc rester sur « glassy ».
+// It goes with two theme settings (shell.toml, [bar] section): a bar
+// background with opacity 0, so only the capsule remains, and a taller bar,
+// to leave some room around it. Hyprland blurs what is behind the capsule, so
+// the bar background must stay on "glassy".
 //
-// Le verre prend la couleur de fond du thème : sombre avec un thème sombre,
-// clair avec un thème clair. Clair, il est plus dense (0.72 au lieu de 0.42),
-// parce que rien n'assombrit ce qu'il y a derrière lui : le texte foncé de la
-// barre doit rester lisible même par-dessus un fond d'écran noir.
+// The glass takes the theme's background colour: dark with a dark theme,
+// light with a light theme. When light, it is denser (0.72 instead of 0.42),
+// because nothing darkens what is behind it: the bar's dark text must stay
+// readable even over a black wallpaper.
 //
-// Réglages possibles sur l'entrée du widget dans shell.json, en pixels à la
-// taille de police 12 : inset (bord de l'écran → capsule), gap (bord de la
-// barre → capsule), pad (bout de la capsule → premier widget), alpha (opacité
-// du verre, au-dessus de 0.3 pour que le flou s'applique ; sans ce réglage,
-// elle suit le thème).
+// Optional settings on the widget's entry in shell.json, in pixels at font
+// size 12: inset (screen edge → capsule), gap (bar edge → capsule), pad
+// (capsule end → first widget), alpha (glass opacity, above 0.3 for the blur
+// to apply; without it, it follows the theme).
 BarWidget {
   id: root
   moduleName: "paradoxe.capsule"
@@ -36,18 +35,18 @@ BarWidget {
   readonly property real chosenAlpha: Number(setting("alpha", NaN))
   readonly property real glassAlpha: isNaN(chosenAlpha) ? (light ? 0.72 : 0.42) : Math.max(0.32, Math.min(1, chosenAlpha))
 
-  // La barre commence son contenu à 8 du bord : on ajoute ce qui manque.
+  // The bar starts its content 8 from the edge: add whatever is missing.
   readonly property int lead: Math.max(0, inset + pad - Style.space(8))
   implicitWidth: vertical ? barSize : lead
   implicitHeight: vertical ? lead : barSize
 
-  // La surface de la barre sur cet écran. Sans fond du tout (barre « none »),
-  // la capsule s'efface aussi : le texte y prend la couleur qui convient au
-  // fond d'écran, pas celle du thème.
+  // The bar surface on this screen. With no background at all (bar set to
+  // "none"), the capsule hides too: the text then takes the colour that suits
+  // the wallpaper, not the theme's.
   readonly property Item surface: root.Window.contentItem
   readonly property bool shown: surface !== null && bar !== null && !bar.transparent
   readonly property color tint: Commons.Color.background
-  // Un thème clair se reconnaît à la luminosité de son fond.
+  // A light theme is recognised by the brightness of its background.
   readonly property bool light: 0.2126 * tint.r + 0.7152 * tint.g + 0.0722 * tint.b > 0.5
 
   Item {
@@ -63,7 +62,7 @@ BarWidget {
 
     readonly property real round: Math.min(width, height) / 2
 
-    // Un filet sombre autour, qui détache la capsule d'un fond d'écran clair.
+    // A thin dark outline that sets the capsule apart from a light wallpaper.
     Rectangle {
       anchors.fill: parent
       anchors.margins: -1
@@ -73,7 +72,7 @@ BarWidget {
       border.color: root.light ? Qt.rgba(0.04, 0.12, 0.30, 0.18) : Qt.rgba(0, 0, 0, 0.20)
     }
 
-    // Le verre, avec le même liseré lumineux que les menus et les popups.
+    // The glass, with the same bright edge as menus and popups.
     BorderSurface {
       anchors.fill: parent
       radius: capsule.round
@@ -81,7 +80,7 @@ BarWidget {
       borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, 1)
     }
 
-    // Le reflet : plus clair du côté de la lumière, un rappel à l'opposé.
+    // The sheen: brighter on the lit side, a faint echo on the opposite one.
     Rectangle {
       anchors.fill: parent
       anchors.margins: 1

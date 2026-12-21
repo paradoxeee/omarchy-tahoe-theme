@@ -1,11 +1,11 @@
--- Tahoe Day : l'arête des fenêtres, et le verre par défaut des applications.
+-- Tahoe Day: window edges, and the default glass for applications.
 --
--- Chargé après les réglages d'Omarchy mais avant ~/.config/hypr/windows.lua :
--- tes propres règles par application (Discord, éditeurs, Spotify...) passent
--- donc au-dessus de celles-ci.
+-- Loaded after Omarchy's settings but before ~/.config/hypr/windows.lua,
+-- so your own per-app rules (Discord, editors, Spotify...) take precedence
+-- over these.
 
--- Arête de verre : la lumière entre en haut à gauche et ressort, plus faible,
--- en bas à droite.
+-- Glass edge: light enters at the top left and comes back out, fainter,
+-- at the bottom right.
 local rim = { colors = { "rgba(ffffffff)", "rgba(ffffff99)", "rgba(ffffff59)", "rgba(ffffffd0)" }, angle = 135 }
 local rim_inactive = "rgba(ffffff8c)"
 
@@ -25,20 +25,20 @@ hl.config({
   },
 })
 
--- Les applications dessinent un fond plein : elles deviennent du verre en
--- s'estompant légèrement tout entières, et prennent ainsi le bleu du fond.
--- Sauf celles dont le contenu doit rester exact : pages web, images, vidéo,
--- documents, jeux. Les terminaux et les navigateurs ont leur règle dans
+-- Applications draw a solid background: they become glass by fading
+-- slightly as a whole, which lets them pick up the blue behind them.
+-- Except those whose content must stay exact: web pages, images, video,
+-- documents, games. Terminals and browsers have their own rule in
 -- look.lua.
 local exact = table.concat({
-  -- Navigateurs et applications web.
+  -- Browsers and web apps.
   "[fF]irefox.*", "zen.*", "librewolf.*", "(google-)?[cC]hrom.*", "[bB]rave.*", "[mM]icrosoft-edge.*", "[vV]ivaldi.*", "helium.*",
-  -- Images et vidéo.
+  -- Images and video.
   "mpv", "vlc", "org\\.videolan\\.VLC", "io\\.github\\.celluloid_player\\.Celluloid", "imv", "omaview", "omacut", "omasnap",
   "org\\.kde\\.kdenlive", "[pP]inta", "[gG]imp.*", "org\\.inkscape\\.Inkscape", "krita", "resolve", "com\\.obsproject\\.Studio",
   -- Documents.
   "libreoffice.*", "soffice.*", "org\\.gnome\\.Papers", "papers", "com\\.github\\.xournalpp\\.xournalpp",
-  -- Jeux et écrans distants.
+  -- Games and remote desktops.
   "[sS]team", "steamwebhelper", "steam_app_.*", "gamescope", ".*\\.exe", "com\\.moonlight_stream\\.Moonlight", "[zZ]oom.*",
 }, "|")
 

@@ -1,36 +1,36 @@
--- Tahoe Day : la matière et le mouvement des fenêtres.
+-- Tahoe Day: the material and motion of windows.
 --
--- Chargé en tout dernier par ~/.config/hypr/hyprland.lua, donc après
--- looknfeel.lua, windows.lua et les bascules Omarchy : ces réglages ne valent
--- que tant que ce thème est actif. Changer de thème rend la main à
+-- Loaded last of all by ~/.config/hypr/hyprland.lua, so after
+-- looknfeel.lua, windows.lua and the Omarchy toggles: these settings only
+-- apply while this theme is active. Switching themes hands control back to
 -- looknfeel.lua.
 
--- Les réglages propres à cette variante. Tout le reste du fichier est le même
--- dans tahoe, tahoe-day et tahoe-night : pour changer la forme ou le
--- mouvement, reporte la modification dans les trois.
+-- Settings specific to this variant. The rest of the file is the same in
+-- tahoe, tahoe-day and tahoe-night: to change the shape or the motion,
+-- make the change in all three.
 local V = {
-  -- Voile posé sur les fenêtres inactives.
+  -- Veil laid over inactive windows.
   dim = 0.04,
   shadow = "rgba(0c245047)",
   shadow_inactive = "rgba(0c245024)",
-  -- La lumière qui s'accroche à l'intérieur de l'arête du verre.
+  -- The light that catches on the inside of the glass edge.
   glow = "rgba(ffffff99)",
   glow_inactive = "rgba(ffffff59)",
-  -- Luminosité de ce qu'on voit à travers le verre, avec la lentille puis
-  -- sans (`tahoe-lens off`) : réglées pour donner le même contraste au texte.
+  -- Brightness of what shows through the glass, with the lens and then
+  -- without (`tahoe-lens off`): tuned to give text the same contrast.
   brightness = 1.15,
   brightness_plain = 1.15,
-  -- Le verre ravive les couleurs de ce qu'il recouvre.
+  -- The glass brightens the colours of whatever it covers.
   vibrancy = 0.6,
   vibrancy_darkness = 0.0,
-  -- La couleur du thème dans la masse du verre ; l'alpha règle l'absorption.
+  -- The theme colour in the body of the glass; alpha sets the absorption.
   tint = "rgba(eaf2ff40)",
 }
 
--- Verre liquide : chaque surface translucide devient une lentille, avec une
--- arête bombée qui dévie et irise ce qu'il y a derrière. Au repos cela ne
--- coûte rien ; pendant une animation, environ un tiers de la carte graphique.
--- `tahoe-lens off` revient à un verre dépoli simple, presque gratuit.
+-- Liquid glass: every translucent surface becomes a lens, with a rounded
+-- edge that bends and iridesces what is behind it. At rest it costs
+-- nothing; during an animation, about a third of the graphics card.
+-- `tahoe-lens off` falls back to plain frosted glass, almost free.
 local function lens_enabled()
   local state_home = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
   local off = io.open(state_home .. "/omarchy/tahoe-lens-off")
@@ -46,19 +46,19 @@ local lens = lens_enabled()
 
 hl.config({
   general = {
-    -- Un filet de lumière, pas un cadre. La fenêtre active se lit à son arête
-    -- plus vive, à son ombre et au léger voile posé sur les autres.
+    -- A thread of light, not a frame. The active window shows by its brighter
+    -- edge, its shadow and the light veil laid over the others.
     border_size = 1,
   },
 
   decoration = {
     rounding = 20,
-    -- Au-delà de 2 le coin n'est plus un quart de cercle mais une courbe
-    -- continue, celle des fenêtres et des icônes d'un Mac.
+    -- Above 2 the corner is no longer a quarter circle but a continuous
+    -- curve, like the windows and icons on a Mac.
     rounding_power = 3.0,
 
-    -- La transparence se règle fenêtre par fenêtre, plus bas et dans le
-    -- hyprland.lua du thème, pas globalement.
+    -- Transparency is set per window, further down and in the theme's
+    -- hyprland.lua, not globally.
     active_opacity = 1.0,
     inactive_opacity = 1.0,
     dim_inactive = true,
@@ -68,7 +68,7 @@ hl.config({
       enabled = true,
       range = 40,
       render_power = 3,
-      -- La lumière vient d'en haut : l'ombre tombe sous la fenêtre.
+      -- Light comes from above: the shadow falls below the window.
       offset = { 0, 12 },
       color = V.shadow,
       color_inactive = V.shadow_inactive,
@@ -97,14 +97,14 @@ hl.config({
       vibrancy_darkness = V.vibrancy_darkness,
 
       acrylic = {
-        -- Déviation de l'image dans l'arête bombée, et largeur de cette arête :
-        -- c'est elle qui fait la lentille, comme le bord d'une goutte.
+        -- How much the image bends in the rounded edge, and that edge's width:
+        -- this is what makes the lens, like the rim of a droplet.
         refraction = 40,
         bulb = 40,
-        -- Part de l'arrière-plan qui traverse net. Assez pour deviner ce qu'il
-        -- y a derrière, pas assez pour qu'un texte se mêle à celui du dessus.
+        -- Share of the background that comes through sharp. Enough to make out
+        -- what is behind, not enough for text to mix with the text on top.
         clarity = 0.12,
-        -- Léger liseré coloré dans l'arête, comme dans du vrai verre.
+        -- A faint coloured fringe in the edge, as in real glass.
         aberration = 0.08,
         tint = V.tint,
       },
@@ -112,27 +112,27 @@ hl.config({
   },
 })
 
--- Terminaux : leur verre vient de leur propre fond translucide (kitty.conf du
--- thème). La fenêtre, elle, reste pleine, donc le texte est parfaitement net.
+-- Terminals: their glass comes from their own translucent background (the
+-- theme's kitty.conf). The window stays solid, so text is perfectly sharp.
 o.window({ tag = "terminal" }, { opacity = "1 1 1" })
 
--- Navigateurs : pleins. Le contenu d'une page n'est pas du verre, et une
--- vidéo derrière une vitre ferait recalculer la lentille à chaque image.
+-- Browsers: solid. A page's content is not glass, and a video behind a
+-- pane would make the lens recompute on every frame.
 o.window({ tag = "chromium-based-browser" }, { opacity = "1 1 1" })
 o.window({ tag = "firefox-based-browser" }, { opacity = "1 1 1" })
 
--- La police du lanceur d'applications et des menus : Inter, la plus proche de
--- celle d'Apple parmi les polices libres (installée dans ~/.local/share/fonts).
--- La barre et les terminaux gardent la police à chasse fixe d'`omarchy font set`.
--- Le shell ne lit ce réglage qu'à son démarrage : le crochet 30-tahoe-desktop
--- le relance quand la valeur change, en entrant dans le thème ou en le quittant.
+-- The font for the app launcher and menus: Inter, the closest free font to
+-- Apple's (installed in ~/.local/share/fonts).
+-- The bar and terminals keep the monospace font from `omarchy font set`.
+-- The shell only reads this at startup: the 30-tahoe-desktop hook restarts
+-- it when the value changes, on entering or leaving the theme.
 hl.env("OMARCHY_MENU_FONT", "Inter Variable")
 
--- Le dock est masqué par défaut. Si tu le sors en permanence
--- (`omarchy dock visibility always`), il ne réserve pas sa place et
--- recouvrirait le bord des fenêtres : l'écart extérieur s'agrandit alors de
--- son côté et les fenêtres s'arrêtent avant lui. Relu à chaque rechargement
--- d'Hyprland : après avoir changé ce réglage, lancer `hyprctl reload`.
+-- The dock is hidden by default. If you keep it always shown
+-- (`omarchy dock visibility always`), it does not reserve its space and
+-- would cover the window edges: the outer gap then grows on its side and
+-- windows stop short of it. Read again on every Hyprland reload: after
+-- changing that setting, run `hyprctl reload`.
 local dock_clearance = 56
 
 local function dock_setting()
@@ -153,7 +153,7 @@ local function dock_setting()
   return dock:match('"visibility"%s*:%s*"([%w-]+)"'), dock:match('"position"%s*:%s*"(%a+)"') or "bottom"
 end
 
--- Un shell.json illisible ne doit jamais casser la configuration d'Hyprland.
+-- An unreadable shell.json must never break the Hyprland config.
 pcall(function()
   local visibility, side = dock_setting()
   if visibility ~= "always" then
@@ -167,7 +167,7 @@ pcall(function()
   end
 end)
 
--- Le même verre derrière toutes les surfaces du shell.
+-- The same glass behind every shell surface.
 hl.layer_rule({
   match = {
     namespace = "^omarchy-(bar|dock|dock-apps|dock-preview|menu|notifications|osd|polkit|reminders|clipboard|emojis|image-selector|keyboard-panel|network-qr)$",
@@ -176,18 +176,18 @@ hl.layer_rule({
   ignore_alpha = 0.3,
 })
 
--- Les notifications arrivent par le bord, comme sur un Mac.
+-- Notifications slide in from the edge, as on a Mac.
 hl.layer_rule({
   match = { namespace = "^omarchy-notifications$" },
   animation = "slide right",
 })
 
--- Mouvement : des décélérations douces, jamais de rebond, rien au-delà de
--- 400 ms. À 165 Hz, c'est la courbe qui fait la fluidité, pas la durée.
+-- Motion: gentle deceleration, never a bounce, nothing longer than
+-- 400 ms. At 165 Hz, smoothness comes from the curve, not the duration.
 hl.curve("tahoeOut", { type = "bezier", points = { { 0.32, 0.72 }, { 0.0, 1.0 } } })
 hl.curve("tahoeGlide", { type = "bezier", points = { { 0.22, 1.0 }, { 0.36, 1.0 } } })
 
--- Une fenêtre grandit en apparaissant et se retire en fondant.
+-- A window grows as it appears and fades as it leaves.
 hl.animation({ leaf = "windows", enabled = true, speed = 3.6, bezier = "tahoeOut" })
 hl.animation({ leaf = "windowsIn", enabled = true, speed = 3.4, bezier = "tahoeOut", style = "popin 90%" })
 hl.animation({ leaf = "windowsOut", enabled = true, speed = 2.2, bezier = "tahoeOut", style = "popin 94%" })
@@ -200,18 +200,18 @@ hl.animation({ leaf = "fadeSwitch", enabled = true, speed = 2.0, bezier = "tahoe
 hl.animation({ leaf = "fadeShadow", enabled = true, speed = 2.6, bezier = "tahoeOut" })
 hl.animation({ leaf = "fadeDim", enabled = true, speed = 2.6, bezier = "tahoeOut" })
 
--- Menus et panneaux : un fondu avec un soupçon d'échelle.
+-- Menus and panels: a fade with a hint of scaling.
 hl.animation({ leaf = "layers", enabled = true, speed = 2.8, bezier = "tahoeOut", style = "popin 96%" })
 hl.animation({ leaf = "layersIn", enabled = true, speed = 2.8, bezier = "tahoeOut", style = "popin 96%" })
 hl.animation({ leaf = "layersOut", enabled = true, speed = 1.8, bezier = "tahoeOut", style = "fade" })
 hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 2.2, bezier = "tahoeOut" })
 hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.6, bezier = "tahoeOut" })
 
--- Les espaces de travail glissent d'un seul geste.
+-- Workspaces slide in one smooth motion.
 hl.animation({ leaf = "workspaces", enabled = true, speed = 4.2, bezier = "tahoeGlide", style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 3.6, bezier = "tahoeOut", style = "slidevert" })
 
 hl.animation({ leaf = "border", enabled = true, speed = 2.6, bezier = "tahoeOut" })
--- Une bordure qui tourne en boucle redessine l'écran 165 fois par seconde
--- même quand rien ne bouge.
+-- A border that keeps rotating redraws the screen 165 times a second
+-- even when nothing moves.
 hl.animation({ leaf = "borderangle", enabled = false })
