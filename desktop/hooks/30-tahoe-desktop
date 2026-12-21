@@ -1,0 +1,336 @@
+#!/bin/bash
+# Thèmes Tahoe : le bureau qui va avec.
+#
+# Tahoe (graphite), Tahoe Day (bleu et blanc) et Tahoe Night (bleu et noir)
+# forment une famille. Le fond de la barre et du dock, le jeu d'icônes, les
+# widgets de la barre et l'écran de verrouillage sont des réglages globaux du
+# shell, pas des fichiers de thème. En entrant dans la famille ce script note
+# ce qu'il y avait, puis pose le bureau Tahoe :
+#   - la barre et le dock en verre ;
+#   - les icônes d'applications en verre : clair avec Tahoe (jeu tahoe-glass),
+#     bleu avec Tahoe Day et Tahoe Night (jeu tahoe-glass-blue) ;
+#   - la barre en capsule flottante (widget <toi>.capsule, plus un espace à
+#     droite pour l'arrondi) ;
+#   - l'écran de verrouillage avec l'heure et la date (~/.local/bin/tahoe-lock).
+# En quittant la famille il remet exactement ce qui était noté. D'un thème
+# Tahoe à l'autre, rien n'est remis ni reposé : seul le jeu d'icônes suit. Il
+# ne touche pas à la visibilité du dock.
+#
+# Ces réglages ne sont posés qu'à l'entrée : ce que tu changes ensuite à la
+# main reste en place tant qu'un thème Tahoe est actif (un jeu d'icônes choisi
+# à la main n'est plus changé non plus). Une exception, la capsule : elle suit
+# toujours le shell.toml du thème ([bar] background-alpha = 0 → capsule), parce
+# qu'une barre au fond invisible sans capsule serait illisible.
+#
+# L'échange de Tahoe Day et Tahoe Night selon l'heure est fait par
+# ~/.local/bin/tahoe-daynight.
+
+theme="${1:-}"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+saved="$state/tahoe-desktop.saved"
+icons_dir="$HOME/.config/omarchy/icons"
+capsule="${USER:-$(id -un)}.capsule"
+capsule_dir="$HOME/.config/omarchy/plugins/$capsule"
+lock_tool="$HOME/.local/bin/tahoe-lock"
+lock_pending="${XDG_RUNTIME_DIR:-/tmp}/tahoe-desktop.lock-pending"
+
+# Ce que ce script a posé, noté dans le fichier : clé=valeur, une par ligne.
+note() {
+  [[ -f $saved ]] || return 0
+  sed -i "/^$1=/d" "$saved"
+  printf '%s=%s\n' "$1" "$2" >>"$saved"
+}
+
+noted() {
+  [[ -f $saved ]] && grep -qx -- "$1=$2" "$saved"
+}
+
+plugin_enabled() {
+  omarchy plugin list --json 2>/dev/null | jq -e --arg id "$1" 'any(.[]; .id == $id and .enabled == true)' >/dev/null 2>&1
+}
+
+# Le jeu d'icônes qui va avec un thème de la famille. Faux pour un autre thème.
+variant_icons() {
+  case $1 in
+    tahoe) echo tahoe-glass ;;
+    tahoe-day | tahoe-night) echo tahoe-glass-blue ;;
+    *) return 1 ;;
+  esac
+}
+
+# Les jeux d'icônes Tahoe, et le nom sous lequel Omarchy montre chacun.
+tahoe_sets=(tahoe-glass-blue tahoe-glass tahoe)
+
+icon_title() {
+  case $1 in
+    tahoe-glass-blue) echo "Tahoe Glass Blue" ;;
+    tahoe-glass) echo "Tahoe Glass" ;;
+    tahoe) echo "Tahoe" ;;
+  esac
+}
+
+# Le dossier du jeu d'icônes en service, si c'est l'un des jeux Tahoe.
+tahoe_icon_set() {
+  local current set
+  current=$(omarchy icons current 2>/dev/null)
+  for set in "${tahoe_sets[@]}"; do
+    if [[ $current == "$(icon_title "$set")" ]]; then
+      echo "$icons_dir/$set"
+      return 0
+    fi
+  done
+}
+
+# Met en service le premier jeu d'icônes installé de la liste, et le note.
+set_icons() {
+  local set
+  for set in "$@"; do
+    if [[ $set == "original" || -d $icons_dir/$set ]]; then
+      omarchy icons set "$set" >/dev/null 2>&1
+      note icons_set "$set"
+      return 0
+    fi
+  done
+}
+
+# Une icône que tu as installée toi-même dans ~/.local/share/icons passe avant
+# celle d'un jeu d'icônes : Omarchy ne la remplace jamais. ~/.icons est lu
+# encore avant, donc tant qu'un jeu Tahoe est en service, son dessin de ces
+# applications-là y est lié. Seuls ces liens sont retirés ensuite.
+#   shadow_icons <dossier du jeu>   pose les liens vers ce jeu
+#   shadow_icons                    les retire
+shadow_icons() {
+  local set_dir=${1:-} link icon name own target set
+  local shadow="$HOME/.icons/hicolor/scalable/apps"
+  local own_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
+
+  for link in "$shadow"/*.svg; do
+    [[ -L $link ]] || continue
+    target=$(readlink "$link")
+    for set in "${tahoe_sets[@]}"; do
+      [[ $target == "$icons_dir/$set/"* ]] && rm -f "$link"
+    done
+  done
+
+  if [[ -n $set_dir && -d $set_dir ]]; then
+    for icon in "$set_dir"/*.svg; do
+      name=${icon##*/}
+      own="$own_dir/$name"
+      if [[ -f $own && ! -L $own && ! -e $shadow/$name ]]; then
+        mkdir -p "$shadow"
+        ln -s "$icon" "$shadow/$name"
+      fi
+    done
+  fi
+
+  # Ne laisse pas de dossiers vides derrière soi.
+  (cd "$HOME" && rmdir -p --ignore-fail-on-non-empty .icons/hicolor/scalable/apps 2>/dev/null)
+  return 0
+}
+
+# Vrai tant que l'économiseur d'écran tourne ou que la session est verrouillée,
+# et aussi quand le shell ne répond pas : dans le doute, on attend. Si le
+# service d'inactivité a été désactivé, il n'y a pas d'économiseur à attendre.
+user_away() {
+  local idle locked
+  idle=$(omarchy-shell idle status 2>/dev/null | jq -r '.inIdleCycle or .screensaverStarted' 2>/dev/null)
+  locked=$(omarchy-shell lock status 2>/dev/null | jq -r '.locked or .secure or .requested' 2>/dev/null)
+  if [[ -z $idle ]] && omarchy-shell shell ping >/dev/null 2>&1 && ! plugin_enabled omarchy.idle; then
+    idle=false
+  fi
+  [[ $idle != "false" || $locked != "false" ]]
+}
+
+# Ce qui ne peut pas se faire pendant l'économiseur d'écran ou sous le verrou
+# est repris à ton retour par une copie de ce script (voir --when-back).
+wait_for_return() {
+  setsid -f bash "$0" --when-back </dev/null >/dev/null 2>&1
+}
+
+# Vrai quand le thème en service demande la capsule : un fond de barre
+# d'opacité 0 dans son shell.toml.
+capsule_wanted() {
+  local alpha
+  alpha=$(awk -F= '
+    /^\[/ { in_bar = ($0 ~ /^\[bar\]/) }
+    in_bar && $1 ~ /^background-alpha[ \t]*$/ { gsub(/[ \t"]/, "", $2); print $2; exit }
+  ' "$state/current/theme/shell.toml" 2>/dev/null)
+  [[ -n $alpha && -f $capsule_dir/manifest.json ]] && awk -v a="$alpha" 'BEGIN { exit !(a + 0 == 0) }'
+}
+
+# Met la capsule en service ou la retire. Elle se place en premier à gauche ;
+# à droite, un espace de la même largeur garde les widgets hors de l'arrondi.
+# L'espace n'est ajouté (et plus tard retiré) que s'il n'y en avait pas déjà un.
+sync_capsule() {
+  if [[ ${1:-} != "off" ]] && capsule_wanted; then
+    plugin_enabled "$capsule" && return 0
+    omarchy-shell shell rescanPlugins >/dev/null 2>&1
+    sleep 0.3
+    omarchy plugin enable "$capsule" left --index 0 >/dev/null 2>&1 || return 0
+    if ! plugin_enabled omarchy.spacer; then
+      omarchy plugin enable omarchy.spacer right --index 99 >/dev/null 2>&1
+      omarchy bar set omarchy.spacer size 14 >/dev/null 2>&1
+      note spacer added
+    fi
+  else
+    plugin_enabled "$capsule" && omarchy plugin disable "$capsule" >/dev/null 2>&1
+    if noted spacer added; then
+      omarchy plugin disable omarchy.spacer >/dev/null 2>&1
+      note spacer removed
+    fi
+  fi
+  return 0
+}
+
+# Passe à l'écran de verrouillage Tahoe (on) ou revient à celui d'Omarchy
+# (off). Jamais pendant que la session est verrouillée : c'est alors repris à
+# ton retour. Un `tahoe-lock off` tapé à la main est respecté par l'outil.
+want_lock() {
+  [[ -x $lock_tool ]] || return 0
+  if user_away; then
+    printf '%s\n' "$1" >"$lock_pending"
+    wait_for_return
+    return 0
+  fi
+  rm -f "$lock_pending"
+  "$lock_tool" auto "$1" >/dev/null 2>&1
+  return 0
+}
+
+# La police du lanceur et des menus est choisie par le look.lua du thème
+# (variable OMARCHY_MENU_FONT, posée dans Hyprland), mais le shell ne la lit
+# qu'à son démarrage. S'il tourne avec une autre valeur que celle qu'Hyprland
+# lui donnerait maintenant, il est relancé. Jamais pendant l'économiseur d'écran
+# ni sous le verrou : la relance attend alors ton retour.
+sync_menu_font() {
+  local probe wanted shell_pid current
+  probe="${XDG_RUNTIME_DIR:-/tmp}/tahoe-menu-font.$$"
+
+  rm -f "$probe" "$probe.ok"
+  hyprctl dispatch "hl.dsp.exec_cmd(\"sh -c 'printenv OMARCHY_MENU_FONT > $probe; : > $probe.ok'\")" >/dev/null 2>&1
+  for _ in {1..20}; do
+    [[ -e $probe.ok ]] && break
+    sleep 0.1
+  done
+  if [[ ! -e $probe.ok ]]; then
+    rm -f "$probe"
+    return 0
+  fi
+  wanted=$(<"$probe")
+  rm -f "$probe" "$probe.ok"
+
+  shell_pid=$(quickshell list -a -j 2>/dev/null |
+    jq -r '.[] | select(.config_path | endswith("/shell/shell.qml")) | .pid' 2>/dev/null | head -n 1)
+  [[ -n $shell_pid ]] || return 0
+  current=$(tr '\0' '\n' <"/proc/$shell_pid/environ" 2>/dev/null | sed -n 's/^OMARCHY_MENU_FONT=//p' | head -n 1)
+  [[ $wanted != "$current" ]] || return 0
+
+  # Relancer le shell fermerait l'économiseur d'écran, et Omarchy le refuse
+  # sous le verrou : on attend ton retour.
+  if user_away; then
+    [[ ${1:-} == "no-wait" ]] || wait_for_return
+    return 0
+  fi
+
+  # Lancé par Hyprland : la relance ne dépend pas de ce script, qui peut avoir
+  # été démarré par le shell lui-même.
+  hyprctl dispatch 'hl.dsp.exec_cmd("omarchy restart shell")' >/dev/null 2>&1
+  return 0
+}
+
+# Appelé par wait_for_return : attend que tu sois revenu (et la session
+# déverrouillée), puis fait ce qui était resté en attente. Un seul à la fois,
+# et pas plus de douze heures.
+if [[ $theme == "--when-back" ]]; then
+  exec 9>"${XDG_RUNTIME_DIR:-/tmp}/tahoe-desktop-when-back.lock"
+  flock -n 9 || exit 0
+
+  for _ in {1..8640}; do
+    sleep 5
+    if ! user_away; then
+      sleep 2
+      if [[ -f $lock_pending ]]; then
+        action=$(<"$lock_pending")
+        rm -f "$lock_pending"
+        [[ $action == "on" || $action == "off" ]] && "$lock_tool" auto "$action" >/dev/null 2>&1
+      fi
+      sync_menu_font no-wait
+      exit 0
+    fi
+  done
+  exit 0
+fi
+
+if wanted=$(variant_icons "$theme"); then
+  if [[ ! -f $saved ]]; then
+    # On entre dans la famille : noter ce qu'il y avait, puis poser le bureau.
+    {
+      printf 'dock_background=%s\n' "$(omarchy dock background 2>/dev/null)"
+      printf 'bar_background=%s\n' "$(omarchy bar background 2>/dev/null)"
+      printf 'icons=%s\n' "$(omarchy icons current 2>/dev/null)"
+    } >"$saved"
+
+    omarchy dock background glassy >/dev/null 2>&1
+    omarchy bar background glassy >/dev/null 2>&1
+    set_icons "$wanted" tahoe-glass tahoe original
+    note lock tahoe
+    want_lock on
+    note look 2
+  else
+    if ! noted look 2; then
+      # Tahoe était déjà là, dans sa version d'avant les icônes en verre, la
+      # capsule et l'écran de verrouillage : les ajouter une fois.
+      if [[ $(omarchy icons current 2>/dev/null) == "Tahoe" ]]; then
+        set_icons tahoe-glass
+      fi
+      note lock tahoe
+      want_lock on
+      note look 2
+    fi
+
+    # D'un thème Tahoe à l'autre, le jeu d'icônes suit, tant que celui en
+    # service est bien celui que ce script avait posé.
+    auto=$(sed -n 's/^icons_set=//p' "$saved" | tail -n 1)
+    auto=${auto:-tahoe-glass}
+    if [[ $auto != "$wanted" && -d $icons_dir/$wanted && $(omarchy icons current 2>/dev/null) == "$(icon_title "$auto")" ]]; then
+      set_icons "$wanted"
+    fi
+  fi
+
+  sync_capsule
+  shadow_icons "$(tahoe_icon_set)"
+  sync_menu_font
+
+  sleep 1
+  if [[ $theme == "tahoe" ]]; then
+    # Le fond suit le soleil : clair le jour, sombre la nuit.
+    "$HOME/.local/bin/tahoe-daynight" now
+  else
+    # Tahoe Day ou Tahoe Night vient d'être choisi, par toi ou par l'heure :
+    # ce choix tient jusqu'à la prochaine limite (lever ou coucher du soleil).
+    "$HOME/.local/bin/tahoe-daynight" mark
+  fi
+  exit 0
+fi
+
+# Un autre thème : la capsule n'a de sens qu'avec Tahoe.
+sync_capsule off
+
+if [[ -f $saved ]]; then
+  shadow_icons
+
+  while IFS='=' read -r key value; do
+    [[ -n $value ]] || continue
+    case $key in
+      dock_background) omarchy dock background "$value" </dev/null >/dev/null 2>&1 ;;
+      bar_background) omarchy bar background "$value" </dev/null >/dev/null 2>&1 ;;
+      icons) omarchy icons set "$value" </dev/null >/dev/null 2>&1 ;;
+      lock) [[ $value == "tahoe" ]] && want_lock off </dev/null ;;
+    esac
+  done <"$saved"
+
+  rm -f "$saved"
+fi
+
+sync_menu_font
+exit 0

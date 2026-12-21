@@ -1,0 +1,6 @@
+#!/bin/bash
+# Écran de verrouillage Tahoe : c'est un clone du module d'Omarchy, qui ne suit
+# pas ses mises à jour. Ce crochet le refait quand le module d'origine a changé
+# (après `omarchy update`, et au démarrage pour les mises à jour faites autrement).
+[[ -x $HOME/.local/bin/tahoe-lock ]] && "$HOME/.local/bin/tahoe-lock" check
+exit 0

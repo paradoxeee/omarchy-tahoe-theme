@@ -1,0 +1,27 @@
+#!/bin/bash
+# Tahoe : allume ou éteint l'effet lentille du verre (l'arête bombée qui dévie
+# et irise l'arrière-plan). Éteint, il reste un verre dépoli simple, de même
+# lisibilité, qui ne coûte presque rien à la carte graphique : utile sur
+# batterie, ou si une animation saccade.
+#
+#   tahoe-lens          dit s'il est allumé
+#   tahoe-lens on
+#   tahoe-lens off
+
+off="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/tahoe-lens-off"
+
+case ${1:-} in
+  "")
+    [[ -f $off ]] && echo "off" || echo "on"
+    exit 0
+    ;;
+  on) rm -f "$off" ;;
+  off) : >"$off" ;;
+  *)
+    echo "Usage: tahoe-lens [on|off]" >&2
+    exit 1
+    ;;
+esac
+
+# look.lua relit ce réglage à chaque rechargement.
+hyprctl reload >/dev/null 2>&1

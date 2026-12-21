@@ -1,0 +1,315 @@
+#!/bin/bash
+# Écran de verrouillage façon macOS : l'heure et la date au-dessus du champ de
+# mot de passe.
+#
+# Omarchy ne permet pas d'ajouter quoi que ce soit à son écran de verrouillage :
+# il faut en faire un clone (comme `omarchy plugin clone omarchy.lock`). Ce
+# script fabrique ce clone à partir du module d'Omarchy tel qu'il est installé,
+# sans rien y changer sauf un bloc ajouté dans LockView.qml, celui de l'horloge.
+# Tout ce qui touche au mot de passe et à l'empreinte reste le code d'Omarchy.
+#
+# Un clone ne suit pas les mises à jour d'Omarchy. `tahoe-lock check` le refait
+# dès que le module d'origine a changé ; il est appelé après chaque mise à jour
+# et à chaque démarrage (crochets post-update et post-boot). Si un jour le bloc
+# ne peut plus être posé, le clone est désactivé et l'écran de verrouillage
+# d'Omarchy reprend sa place.
+#
+#   tahoe-lock on        fabrique le clone et l'active
+#   tahoe-lock off       revient à l'écran de verrouillage d'Omarchy
+#   tahoe-lock check     refait le clone si le module d'Omarchy a changé
+#   tahoe-lock build     refait le clone sans rien activer
+#   tahoe-lock preview   montre l'écran sans verrouiller (un clic le ferme)
+#   tahoe-lock status    dit lequel des deux est en service
+#
+# Le thème Tahoe l'active en arrivant et le désactive en partant (`auto on`,
+# `auto off`). Un `off` tapé à la main est retenu : le thème ne le réactive
+# plus, jusqu'au prochain `on`. Rien n'est changé pendant que la session est
+# verrouillée.
+
+set -euo pipefail
+
+source_id="omarchy.lock"
+clone_id="${USER:-$(id -un)}.lock"
+omarchy_path="${OMARCHY_PATH:-/usr/share/omarchy}"
+source_dir="$omarchy_path/shell/plugins/lock"
+plugins_dir="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
+target_dir="$plugins_dir/$clone_id"
+stamp_file="$target_dir/.tahoe-source"
+
+opt_out="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/tahoe-lock.off"
+
+fail() {
+  echo "tahoe-lock: $*" >&2
+  exit 1
+}
+
+# On ne change pas d'écran de verrouillage pendant qu'il est affiché, ni quand
+# le shell ne répond pas : dans le doute, on ne touche à rien.
+refuse_while_locked() {
+  local locked
+  locked=$(omarchy-shell lock status 2>/dev/null | jq -r '.locked or .secure or .requested or .pending' 2>/dev/null)
+  [[ $locked == "false" ]] || {
+    echo "tahoe-lock: session verrouillée ou shell injoignable, rien n'a été changé" >&2
+    exit 3
+  }
+}
+
+# L'empreinte du module d'origine : son contenu, fichier par fichier.
+source_stamp() {
+  (cd "$source_dir" && find . -type f -print0 | sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1
+}
+
+clone_enabled() {
+  omarchy plugin list --json 2>/dev/null |
+    jq -e --arg id "$clone_id" 'any(.[]; .id == $id and .enabled == true)' >/dev/null 2>&1
+}
+
+# Le bloc ajouté à LockView.qml, juste avant le champ de mot de passe.
+clock_block() {
+  cat <<'QML'
+    // --- Tahoe : l'heure et la date, comme sur l'écran verrouillé de macOS. ---
+    // Bloc ajouté par ~/.local/bin/tahoe-lock ; le reste du fichier est celui d'Omarchy.
+    Item {
+      id: tahoeClock
+      objectName: "tahoeClock"
+      anchors.fill: parent
+
+      property date now: new Date()
+      readonly property var formatLocale: Qt.locale(Commons.I18n.formatLocale)
+
+      // Ne tourne que pendant que l'écran (ou son aperçu) est affiché.
+      Timer {
+        interval: 1000
+        repeat: true
+        running: root.loadBackground
+        triggeredOnStart: true
+        onTriggered: tahoeClock.now = new Date()
+      }
+
+      // Deux voiles pour que l'heure reste lisible sur un fond d'écran clair :
+      // un léger sur tout l'écran, un plus marqué en haut, derrière l'heure.
+      Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.18)
+      }
+
+      Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: Math.round(parent.height * 0.48)
+        gradient: Gradient {
+          GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.46) }
+          GradientStop { position: 0.6; color: Qt.rgba(0, 0, 0, 0.22) }
+          GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.0) }
+        }
+      }
+
+      Column {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: Math.round(parent.height * 0.10)
+        spacing: 0
+
+        Text {
+          textFormat: Text.PlainText
+          anchors.horizontalCenter: parent.horizontalCenter
+          text: tahoeClock.formatLocale.toString(tahoeClock.now, "dddd d MMMM")
+          color: Commons.Color.lock.text
+          font.family: Style.font.menuFamily
+          font.pixelSize: Math.max(18, Math.round(tahoeClock.height * 0.030))
+          font.weight: Font.DemiBold
+        }
+
+        Text {
+          textFormat: Text.PlainText
+          anchors.horizontalCenter: parent.horizontalCenter
+          text: tahoeClock.formatLocale.toString(tahoeClock.now, "HH:mm")
+          color: Commons.Color.lock.text
+          font.family: Style.font.menuFamily
+          font.pixelSize: Math.max(64, Math.round(tahoeClock.height * 0.135))
+          font.weight: Font.DemiBold
+          font.letterSpacing: -2
+        }
+
+        // Une ombre douce détache les chiffres du fond d'écran.
+        layer.enabled: true
+        layer.effect: MultiEffect {
+          shadowEnabled: true
+          shadowColor: "#000000"
+          shadowOpacity: 0.45
+          shadowBlur: 0.8
+          shadowVerticalOffset: 3
+        }
+      }
+    }
+    // --- Fin du bloc Tahoe. ---
+
+QML
+}
+
+# Fabrique le clone dans le dossier donné. Chaque étape qui échoue arrête tout.
+build_into() {
+  local stage=$1 view line count
+
+  cp -aL "$source_dir/." "$stage/" || return 2
+
+  # Le même manifeste que `omarchy plugin clone` : notre identifiant, et d'où il vient.
+  jq --arg id "$clone_id" --arg source "$source_id" '
+      .id = $id |
+      .name = "Tahoe Lock Screen" |
+      .omarchy = ((if (.omarchy | type) == "object" then .omarchy else {} end) + { clonedFrom: $source }) |
+      del(.omarchy.clonePaths)
+    ' "$stage/manifest.json" >"$stage/manifest.json.tmp" || return 2
+  mv "$stage/manifest.json.tmp" "$stage/manifest.json" || return 2
+
+  # Le bloc se pose devant le champ de mot de passe : deux lignes d'Omarchy,
+  # qui doivent se suivre et n'exister qu'une fois.
+  view="$stage/LockView.qml"
+  count=$(grep -c '^    BorderSurface {$' "$view" || true)
+  line=$(grep -n '^    BorderSurface {$' "$view" | head -n 1 | cut -d: -f1)
+  if [[ $count != 1 || -z $line ]] || ! sed -n "$((line + 1))p" "$view" | grep -q '^      id: inputField$'; then
+    echo "tahoe-lock: LockView.qml d'Omarchy a changé, le bloc de l'horloge ne peut plus être posé" >&2
+    return 2
+  fi
+  if ! grep -q '^import QtQuick.Effects$' "$view" || ! grep -q '^import qs.Commons as Commons$' "$view"; then
+    echo "tahoe-lock: LockView.qml d'Omarchy n'importe plus ce dont l'horloge a besoin" >&2
+    return 2
+  fi
+
+  {
+    head -n "$((line - 1))" "$view"
+    clock_block
+    tail -n "+$line" "$view"
+  } >"$view.tmp" || return 2
+  mv "$view.tmp" "$view" || return 2
+
+  source_stamp >"$stage/.tahoe-source" || return 2
+  if ! omarchy plugin validate "$stage" >/dev/null; then
+    echo "tahoe-lock: le clone ne passe pas la validation d'Omarchy" >&2
+    return 2
+  fi
+  return 0
+}
+
+# Fabrique le clone à part, puis le met en place : les fichiers sont remplacés
+# un par un, sans jamais laisser le dossier vide sous un shell qui le surveille.
+build() {
+  [[ -f $source_dir/LockView.qml && -f $source_dir/manifest.json ]] ||
+    fail "module de verrouillage d'Omarchy introuvable : $source_dir"
+
+  mkdir -p "$plugins_dir"
+  local stage status=0 file
+  stage=$(mktemp -d "$plugins_dir/.tahoe-lock.XXXXXX")
+
+  if build_into "$stage"; then
+    mkdir -p "$target_dir"
+    cp -a "$stage/." "$target_dir/" || status=2
+    while IFS= read -r -d '' file; do
+      [[ -e $stage/$file ]] || rm -f "$target_dir/$file"
+    done < <(cd "$target_dir" && find . -type f -print0)
+  else
+    status=2
+  fi
+
+  rm -rf "$stage"
+  return "$status"
+}
+
+enable_clone() {
+  omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+  local attempt
+  for attempt in {1..40}; do
+    omarchy plugin list --json 2>/dev/null | jq -e --arg id "$clone_id" 'any(.[]; .id == $id)' >/dev/null 2>&1 && break
+    sleep 0.05
+  done
+  omarchy plugin enable "$clone_id" >/dev/null
+}
+
+disable_clone() {
+  omarchy plugin disable "$clone_id" >/dev/null 2>&1 || true
+}
+
+case "${1:-status}" in
+  build)
+    build || fail "clone non refait"
+    echo "Clone refait : $target_dir"
+    ;;
+  on)
+    refuse_while_locked
+    build || fail "clone non refait, rien n'a été activé"
+    rm -f "$opt_out"
+    enable_clone
+    echo "Écran de verrouillage Tahoe en service ($clone_id)"
+    ;;
+  off)
+    refuse_while_locked
+    mkdir -p "${opt_out%/*}"
+    : >"$opt_out"
+    disable_clone
+    echo "Écran de verrouillage d'Omarchy en service"
+    ;;
+  auto)
+    # Appelé par le thème : suit le thème, sauf si tu as dit `off` toi-même.
+    refuse_while_locked
+    case "${2:-}" in
+      on)
+        [[ -e $opt_out ]] && exit 0
+        clone_enabled && [[ -f $stamp_file && $(<"$stamp_file") == "$(source_stamp)" ]] && exit 0
+        build || fail "clone non refait, rien n'a été activé"
+        enable_clone
+        ;;
+      off)
+        if clone_enabled; then disable_clone; fi
+        ;;
+      *) fail "auto on|off" ;;
+    esac
+    ;;
+  check)
+    # Rien à faire sans clone, ou si le module d'origine n'a pas bougé.
+    [[ -d $target_dir ]] || exit 0
+    [[ -f $stamp_file && $(<"$stamp_file") == "$(source_stamp)" ]] && exit 0
+
+    # Le module a changé. Juste après le démarrage, le shell peut ne pas
+    # encore répondre : on lui laisse une demi-minute.
+    for _ in {1..60}; do
+      omarchy-shell shell ping >/dev/null 2>&1 && break
+      sleep 0.5
+    done
+    refuse_while_locked
+
+    was_enabled=false
+    if clone_enabled; then was_enabled=true; fi
+
+    if build; then
+      echo "Clone refait après un changement du module d'Omarchy"
+      # Le shell garde l'ancienne version en mémoire : une relance charge la
+      # nouvelle. Lancée par Hyprland, elle ne dépend pas de ce script.
+      if [[ $was_enabled == true ]]; then
+        hyprctl dispatch 'hl.dsp.exec_cmd("omarchy restart shell")' >/dev/null 2>&1 || true
+      fi
+    else
+      # Prévenir une seule fois : au moment où l'écran d'origine reprend.
+      if [[ $was_enabled == true ]]; then
+        disable_clone
+        omarchy-notification-send "Écran de verrouillage Tahoe" \
+          "Désactivé : le module d'Omarchy a changé. L'écran d'origine est de retour." >/dev/null 2>&1 || true
+      fi
+      exit 1
+    fi
+    ;;
+  preview)
+    omarchy-shell lock preview >/dev/null
+    ;;
+  status)
+    if [[ -d $target_dir ]] && clone_enabled; then
+      echo "tahoe"
+    else
+      echo "omarchy"
+    fi
+    ;;
+  *)
+    sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

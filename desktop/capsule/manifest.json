@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "paradoxe.capsule",
+  "name": "Tahoe glass capsule",
+  "version": "1.0.0",
+  "author": "paradoxe",
+  "description": "Draws the bar as a floating Liquid Glass capsule",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Capsule.qml" },
+  "barWidget": {
+    "displayName": "Glass capsule",
+    "description": "Floating Liquid Glass capsule behind the bar",
+    "category": "Layout",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}
