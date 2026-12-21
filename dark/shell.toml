@@ -1,0 +1,146 @@
+# Tahoe Night : les surfaces du shell (barre, lanceur, menus, notifications).
+# Chaque panneau est du verre : un fond translucide que Hyprland floute et
+# teinte derrière lui (look.lua). Les opacités sont réglées pour que le texte
+# reste à 7:1 au moins même par-dessus une fenêtre toute blanche.
+
+[bar]
+# La barre est une capsule de verre flottante : le widget <toi>.capsule la
+# dessine, et le fond de la barre lui-même est invisible (opacité 0). C'est
+# cette opacité qui commande : avec 0, le thème met la capsule en service ;
+# avec une autre valeur il la retire et la barre redevient une bande pleine
+# largeur (classique : background-alpha 1.0, size-horizontal 28,
+# size-vertical 30).
+background       = "#070b14"
+background-alpha = 0.0
+text             = "#eaf1ff"
+active           = "#ff5a52"
+scale-with-font  = true
+size-horizontal  = 34
+size-vertical    = 34
+
+[hyprland]
+active-border            = "rgba(d6e6ffa6) rgba(8fbaff30) 135deg"
+active-border-foreground = "rgba(d6e6ffa6) rgba(8fbaff30) 135deg"
+
+[controls]
+normal-color        = "#eaf1ff"
+normal-fill-alpha   = 0.06
+normal-border       = "#cfe0ff"
+normal-border-width = 1
+normal-border-alpha = 0.14
+
+hover-cursor-color        = "#eaf1ff"
+hover-cursor-fill-alpha   = 0.11
+hover-cursor-border       = "#cfe0ff"
+hover-cursor-border-width = 1
+hover-cursor-border-alpha = 0.22
+
+focus-color        = "#eaf1ff"
+focus-fill-alpha   = 0.11
+focus-border       = "#3d9bff"
+focus-border-width = 1
+focus-border-alpha = 0.85
+
+selected-color        = "#eaf1ff"
+selected-fill-alpha   = 0.18
+selected-border       = "#cfe0ff"
+selected-border-width = 0
+selected-border-alpha = 1.0
+
+pressed-fill-alpha   = 0.24
+selection-fill-alpha = 0.4
+
+[spacing]
+scale = 1.0
+scale-with-font = true
+
+[font]
+base-size = 12
+
+[popups]
+background       = "#0a1222"
+background-alpha = 0.64
+text             = "#eaf1ff"
+border           = "hyprland.active-border"
+border-alpha     = 1.0
+border-width     = 1
+
+[tooltip]
+background       = "#111b30"
+background-alpha = 0.97
+text             = "#eaf1ff"
+border           = "#cfe0ff"
+border-alpha     = 0.16
+
+[notifications]
+# Un peu plus dense que les menus : une notification arrive par-dessus
+# n'importe quoi, sans voile derrière elle, et son texte est en partie atténué.
+background       = "#0a1222"
+background-alpha = 0.7
+text             = "#eaf1ff"
+border           = "hyprland.active-border"
+border-alpha     = 1.0
+border-width     = 1
+countdown        = "#3d9bff"
+
+[launcher]
+background                = "#0a1222"
+background-alpha          = 0.56
+text                      = "#eaf1ff"
+border                    = "hyprland.active-border"
+border-alpha              = 1.0
+scrim                     = "#000308"
+scrim-alpha               = 0.22
+selected-background       = "#2f8dff"
+selected-background-alpha = 0.95
+selected-text             = "#ffffff"
+selected-border           = "#2f8dff"
+selected-border-alpha     = 0.0
+
+[menu]
+background                = "#0a1222"
+background-alpha          = 0.58
+text                      = "#eaf1ff"
+border                    = "hyprland.active-border"
+border-alpha              = 1.0
+scrim                     = "#000308"
+scrim-alpha               = 0.28
+selected-background       = "#2f8dff"
+selected-background-alpha = 0.95
+selected-text             = "#ffffff"
+selected-border           = "#2f8dff"
+selected-border-alpha     = 0.0
+
+[polkit]
+background       = "#0a1222"
+background-alpha = 0.8
+text             = "#eaf1ff"
+text-error       = "#ff7a73"
+border           = "hyprland.active-border"
+border-error     = "#ff5a52"
+border-alpha     = 1.0
+scrim            = "#000308"
+scrim-alpha      = 0.4
+accent           = "#3d9bff"
+
+[lock]
+# L'écran verrouillé est toujours du verre sombre sur le fond d'écran flouté,
+# de jour comme de nuit : l'heure et la date y sont en blanc.
+background       = "#0b1426"
+background-alpha = 0.55
+text             = "#ffffff"
+placeholder      = "#c7d3ea"
+text-error       = "#ff7a73"
+border           = "#ffffff"
+border-active    = "#3d9bff"
+border-error     = "#ff5a52"
+border-alpha     = 0.7
+selection        = "#3d9bff"
+selection-alpha  = 0.45
+
+[image-picker]
+text                    = "#eaf1ff"
+selected-border         = "#3d9bff"
+selected-border-alpha   = 1.0
+unselected-border       = "#cfe0ff"
+unselected-border-alpha = 0.24

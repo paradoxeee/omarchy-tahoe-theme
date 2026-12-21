@@ -1,0 +1,8 @@
+[Unit]
+Description=Tahoe day/night
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/tahoe-daynight
+# Runs every five minutes and usually has nothing to do: keep it out of the journal.
+LogLevelMax=notice

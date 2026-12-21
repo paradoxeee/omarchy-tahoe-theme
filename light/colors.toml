@@ -1,0 +1,48 @@
+# Tahoe Day : bleu et blanc, pour la journée.
+# Un blanc cassé légèrement bleuté plutôt qu'un blanc pur, pour ne pas
+# éblouir ; du texte bleu nuit ; un bleu franc pour l'accent. Le verre est
+# clair et lumineux, les couleurs du terminal assez sombres pour rester
+# lisibles sur fond clair.
+# La matière et le mouvement sont dans look.lua, le verre des applications
+# dans hyprland.lua, celui du terminal dans kitty.conf et foot.ini, les
+# surfaces du shell dans shell.toml. Les deux variantes Day et Night sont
+# échangées selon l'heure par ~/.local/bin/tahoe-daynight.
+
+mode = "light"
+
+accent = "#0a63d8"
+muted  = "#4f5d78"
+
+selection            = "#b7d3ff"
+selection_background = "#b7d3ff"
+selection_foreground = "#0b1a33"
+
+background         = "#eaf0f9"
+dark_background    = "#dde6f2"
+darker_background  = "#cfdaea"
+lighter_background = "#f6f9fd"
+
+foreground        = "#0e1d3a"
+dark_foreground   = "#3f4f6d"
+light_foreground  = "#0a1730"
+bright_foreground = "#050f24"
+
+red     = "#a82318"
+orange  = "#9c4700"
+yellow  = "#6e5100"
+green   = "#146629"
+cyan    = "#005a72"
+blue    = "#0a50b3"
+magenta = "#7030a8"
+brown   = "#6b4c2c"
+
+bright_red     = "#bd281d"
+bright_yellow  = "#7a5a00"
+bright_green   = "#17702f"
+bright_cyan    = "#006880"
+bright_blue    = "#0a5ccc"
+bright_magenta = "#823bbd"
+
+# Arête de verre : plus claire en haut à gauche, là où tombe la lumière.
+hyprland_active_border   = "rgba(ffffffe6) rgba(ffffff73) 135deg"
+hyprland_inactive_border = "rgba(ffffff80)"

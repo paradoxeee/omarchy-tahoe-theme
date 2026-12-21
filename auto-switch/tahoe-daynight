@@ -1,0 +1,225 @@
+#!/bin/bash
+# Tahoe : le jour et la nuit, comme un Mac en apparence automatique.
+#
+# Lancé toutes les cinq minutes par tahoe-daynight.timer, et à chaque passage
+# à un thème Tahoe.
+#   - Tahoe Day et Tahoe Night s'échangent : Day du lever au coucher du
+#     soleil, Night le reste du temps.
+#   - Tahoe (graphite) garde ses couleurs ; seul son fond d'écran s'échange,
+#     clair le jour, sombre la nuit.
+#
+#   tahoe-daynight          suit le soleil (voir plus bas)
+#   tahoe-daynight now      applique tout de suite ce qui convient à l'heure
+#   tahoe-daynight day      passe au jour tout de suite
+#   tahoe-daynight night    passe à la nuit tout de suite
+#   tahoe-daynight mark     note que ce qui est en place est ton choix
+#   tahoe-daynight status   dit où on en est, avec le lieu et les heures du jour
+#
+# Les heures du lever et du coucher sont calculées chaque jour pour l'endroit
+# où est le PC : la ville de son fuseau horaire (Asia/Bangkok → Bangkok), lue
+# dans la table fournie avec le système. Rien n'est demandé au réseau. En
+# voyage, il suffit que le fuseau horaire du PC suive. Pour un lieu plus
+# précis, écris-le dans ~/.config/tahoe-daynight.conf :
+#     latitude = 13.7563
+#     longitude = 100.5018
+# Si le lieu est inconnu, ou là où le soleil ne se lève ou ne se couche pas
+# ce jour-là, les heures fixes ci-dessous servent de repli.
+#
+# Sans argument, il n'agit qu'une fois par période : au premier passage après
+# le lever ou le coucher. Ce que tu choisis ensuite à la main (l'un des deux
+# thèmes, `day` ou `night`, un autre fond d'écran) tient donc jusqu'à la
+# limite suivante, où le soleil reprend la main.
+#
+# Rien ne change pendant l'économiseur d'écran ni sous le verrou : c'est fait
+# au premier passage après ton retour. Avec un autre thème, rien ne se passe.
+
+# Repli, en heures.
+DAY_START=7
+NIGHT_START=19
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+marker="$state/tahoe-daynight.period"
+themes="$HOME/.config/omarchy/themes"
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/tahoe-daynight.conf"
+
+# Le lieu : « latitude longitude nom », ou rien s'il est inconnu.
+place() {
+  local lat lon zone coords
+
+  if [[ -f $conf ]]; then
+    lat=$(awk -F= '$1 ~ /^[ \t]*latitude[ \t]*$/ { gsub(/[ \t"]/, "", $2); print $2; exit }' "$conf")
+    lon=$(awk -F= '$1 ~ /^[ \t]*longitude[ \t]*$/ { gsub(/[ \t"]/, "", $2); print $2; exit }' "$conf")
+    if [[ $lat =~ ^[+-]?[0-9]+([.][0-9]+)?$ && $lon =~ ^[+-]?[0-9]+([.][0-9]+)?$ ]]; then
+      echo "$lat $lon ${conf/#$HOME/\~}"
+      return 0
+    fi
+  fi
+
+  # Le fuseau horaire du PC, puis les coordonnées de sa ville (ISO 6709 :
+  # ±DDMM±DDDMM ou ±DDMMSS±DDDMMSS).
+  zone=${TZ#:}
+  if [[ -z $zone ]]; then
+    zone=$(readlink -f /etc/localtime 2>/dev/null)
+    zone=${zone#*/zoneinfo/}
+  fi
+  [[ -n $zone ]] || return 0
+  coords=$(awk -F'\t' -v zone="$zone" '$3 == zone { print $2; exit }' \
+    /usr/share/zoneinfo/zone1970.tab /usr/share/zoneinfo/zone.tab 2>/dev/null)
+  [[ $coords =~ ^([+-])([0-9]{4}|[0-9]{6})([+-])([0-9]{5}|[0-9]{7})$ ]] || return 0
+  awk -v ls="${BASH_REMATCH[1]}" -v l="${BASH_REMATCH[2]}" -v os="${BASH_REMATCH[3]}" -v o="${BASH_REMATCH[4]}" -v zone="$zone" 'BEGIN {
+    lat = substr(l, 1, 2) + substr(l, 3, 2) / 60 + (length(l) > 4 ? substr(l, 5, 2) / 3600 : 0)
+    lon = substr(o, 1, 3) + substr(o, 4, 2) / 60 + (length(o) > 5 ? substr(o, 6, 2) / 3600 : 0)
+    printf "%.4f %.4f %s\n", (ls == "-" ? -lat : lat), (os == "-" ? -lon : lon), zone
+  }'
+}
+
+# Lever et coucher du soleil aujourd'hui, en minutes depuis minuit, heure du
+# PC : « lever coucher ». Rien si le soleil ne fait pas les deux ce jour-là.
+# Méthode de l'Almanac for Computers, à une ou deux minutes près.
+sun_times() {
+  local offset
+  offset=$(date +%z)
+  awk -v lat="$1" -v lon="$2" -v day="$((10#$(date +%j)))" -v sign="${offset:0:1}" -v hh="${offset:1:2}" -v mm="${offset:3:2}" '
+    function asin(x) { return atan2(x, sqrt(1 - x * x)) }
+    function acos(x) { return atan2(sqrt(1 - x * x), x) }
+    function wrap(x, m) { x -= m * int(x / m); return x < 0 ? x + m : x }
+    function sun(rising,    t, mean, true, ascension, sin_dec, cos_dec, cos_hour, hour) {
+      t = day + ((rising ? 6 : 18) - lon / 15) / 24
+      mean = 0.9856 * t - 3.289
+      true = wrap(mean + 1.916 * sin(mean * rad) + 0.020 * sin(2 * mean * rad) + 282.634, 360)
+      ascension = wrap(atan2(0.91764 * sin(true * rad), cos(true * rad)) / rad, 360) / 15
+      sin_dec = 0.39782 * sin(true * rad)
+      cos_dec = cos(asin(sin_dec))
+      # 90,833° : le bord supérieur du soleil à l horizon, réfraction comprise.
+      cos_hour = (cos(90.833 * rad) - sin_dec * sin(lat * rad)) / (cos_dec * cos(lat * rad))
+      if (cos_hour > 1 || cos_hour < -1) return -1
+      hour = (rising ? 360 - acos(cos_hour) / rad : acos(cos_hour) / rad) / 15
+      return wrap(hour + ascension - 0.06571 * t - 6.622 - lon / 15 + utc, 24)
+    }
+    BEGIN {
+      rad = atan2(0, -1) / 180
+      utc = (sign == "-" ? -1 : 1) * (hh + mm / 60)
+      rise = sun(1); set = sun(0)
+      if (rise >= 0 && set >= 0 && rise < set) printf "%d %d\n", int(rise * 60 + 0.5), int(set * 60 + 0.5)
+    }'
+}
+
+clock() {
+  printf '%d h %02d' $(($1 / 60)) $(($1 % 60))
+}
+
+# Les limites du jour, en minutes depuis minuit.
+day_start=$((DAY_START * 60))
+night_start=$((NIGHT_START * 60))
+where="heures fixes (lieu inconnu)"
+read -r lat lon name < <(place)
+if [[ -n $lat ]]; then
+  read -r rise set < <(sun_times "$lat" "$lon")
+  if [[ -n $rise ]]; then
+    day_start=$rise
+    night_start=$set
+    where="$name ($lat, $lon)"
+  else
+    where="heures fixes (pas de lever ou de coucher aujourd'hui à $name)"
+  fi
+fi
+
+# La période en cours : « jour » ou « nuit », avec la date où elle a commencé.
+now=$((10#$(date +%H) * 60 + 10#$(date +%M)))
+if ((now >= day_start && now < night_start)); then
+  phase=day
+  period="$(date +%F) day"
+elif ((now >= night_start)); then
+  phase=night
+  period="$(date +%F) night"
+else
+  phase=night
+  period="$(date -d yesterday +%F) night"
+fi
+
+mark() {
+  mkdir -p "$state" && printf '%s\n' "$period" >"$marker"
+}
+
+marked() {
+  [[ -f $marker && $(<"$marker") == "$period" ]]
+}
+
+# Vrai tant que l'économiseur d'écran tourne ou que la session est verrouillée,
+# et aussi quand le shell ne répond pas : dans le doute, on attend. Si le
+# service d'inactivité a été désactivé, il n'y a pas d'économiseur à attendre.
+user_away() {
+  local idle locked
+  idle=$(omarchy-shell idle status 2>/dev/null | jq -r '.inIdleCycle or .screensaverStarted' 2>/dev/null)
+  locked=$(omarchy-shell lock status 2>/dev/null | jq -r '.locked or .secure or .requested' 2>/dev/null)
+  if [[ -z $idle ]] && omarchy-shell shell ping >/dev/null 2>&1 &&
+    ! omarchy plugin list --json 2>/dev/null | jq -e 'any(.[]; .id == "omarchy.idle" and .enabled == true)' >/dev/null 2>&1; then
+    idle=false
+  fi
+  [[ $idle != "false" || $locked != "false" ]]
+}
+
+theme=$(omarchy theme current 2>/dev/null)
+
+case ${1:-} in
+  "") marked && exit 0; want=$phase ;;
+  now) want=$phase ;;
+  day | night) want=$1 ;;
+  mark)
+    mark
+    exit 0
+    ;;
+  status)
+    echo "thème : ${theme:-inconnu}"
+    echo "lieu : $where"
+    echo "jour : de $(clock "$day_start") à $(clock "$night_start")"
+    echo "période : $period"
+    if marked; then echo "déjà réglé pour cette période"; else echo "pas encore réglé pour cette période"; fi
+    if user_away; then echo "écran : en veille ou verrouillé"; else echo "écran : en service"; fi
+    exit 0
+    ;;
+  *)
+    echo "Usage: tahoe-daynight [now|day|night|mark|status]" >&2
+    exit 1
+    ;;
+esac
+
+case $theme in
+  "Tahoe Day" | "Tahoe Night")
+    if [[ $want == "day" ]]; then target=tahoe-day title="Tahoe Day"; else target=tahoe-night title="Tahoe Night"; fi
+
+    if [[ $theme != "$title" ]]; then
+      [[ -d $themes/$target ]] || exit 0
+      # Pas pendant l'économiseur d'écran ni sous le verrou : au prochain passage.
+      user_away && exit 0
+      # Dans sa propre unité : omarchy theme set finit en arrière-plan (mode
+      # sombre GTK et sites web, navigateur, clavier, hooks theme-set), et
+      # systemd tue tout ce qui reste du service dès que ce script sort.
+      systemd-run --user --scope --quiet --collect \
+        omarchy theme set "$target" >/dev/null 2>&1
+      [[ $(omarchy theme current 2>/dev/null) == "$title" ]] || exit 0
+    fi
+    mark
+    ;;
+
+  "Tahoe")
+    # Seule la paire Tahoe Light / Tahoe Dark suit le soleil : avec un autre
+    # fond du thème, rien ne bouge. Pour y revenir, choisis l'un des deux.
+    backgrounds="$state/current/theme/backgrounds"
+    day="1-tahoe-light.jpg"
+    night="2-tahoe-dark.jpg"
+    if [[ $want == "day" ]]; then file=$day; else file=$night; fi
+
+    current=$(readlink -f "$state/current/background" 2>/dev/null)
+    current=${current##*/}
+
+    if [[ $current != "$file" && -f $backgrounds/$file ]]; then
+      if [[ -n ${1:-} && $1 != "now" ]] || [[ $current == "$day" || $current == "$night" ]]; then
+        omarchy theme bg set "$backgrounds/$file" >/dev/null 2>&1
+      fi
+    fi
+    mark
+    ;;
+esac
+
+exit 0
